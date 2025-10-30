@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Holerite - Minimalista</title>
+    
+    <!-- Importação da biblioteca html2pdf.js para gerar o PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        /* Estilos Globais - Fonte estilo Apple (San Francisco/System UI) */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f2f2f7; /* Fundo cinza claro */
+            color: #1c1c1e; /* Texto escuro quase preto */
+        }
+
+        #app-container {
+            width: 840px; 
+            margin: 20px auto;
+            background-color: #fff;
+            border: 1px solid #e5e5ea;
+            border-radius: 12px; /* Cantos arredondados */
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 10px 20px rgba(0, 0, 0, 0.03); /* Sombra sutil */
+        }
+
+        /* Estilos da Navegação por Abas */
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid #e5e5ea;
+            background-color: #f9f9f9;
+            border-top-left-radius: 12px;
+            border-top-right-radius: 12px;
+        }
+
+        .tab-button {
+            padding: 12px 20px;
+            cursor: pointer;
+            border: none;
+            background-color: transparent;
+            font-weight: 600; /* Semi-bold */
+            color: #8e8e93; /* Cinza sutil */
+            transition: color 0.2s;
+            font-size: 0.9em;
+        }
+
+        .tab-button.active {
+            color: #007aff; /* Azul de destaque da Apple */
+            position: relative;
+        }
+        
+        .tab-button.active::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80%;
+            height: 2px;
+            background-color: #007aff;
+            border-radius: 1px;
+        }
+
+        .tab-content {
+            padding: 30px 20px;
+        }
+        
+        /* Estilo do Holerite (Emissão) */
+        #holerite {
+            width: 800px;
+            margin: 0 auto;
+            border: none; 
+            padding: 0;
+            box-shadow: none;
+        }
+        
+        #holerite > div, #holerite table {
+            border: 1px solid #e5e5ea; /* Borda mais suave */
+            margin-bottom: 10px;
+            border-radius: 8px; /* Cantos arredondados nas caixas internas */
+            overflow: hidden; /* Para as bordas da tabela interna */
+        }
+
+        /* Tabela e Cabeçalhos */
+        .header-simple { 
+            padding: 10px 15px; 
+            background-color: #f9f9f9; 
+        }
+        .header-simple h1 { font-size: 1.4em; margin: 0; color: #1c1c1e; font-weight: 600; }
+        .header-simple p { margin: 0; font-size: 0.9em; font-weight: 500; color: #636366; }
+        
+        .event-table { border-collapse: separate; border-spacing: 0; }
+        .event-table th { background-color: #eaeaea; color: #1c1c1e; font-weight: 600; text-align: left; padding: 10px; }
+        .event-table td { padding: 10px; border-color: #f0f0f0; }
+        .event-table th:first-child { border-top-left-radius: 8px; }
+        .event-table th:last-child { border-top-right-radius: 8px; }
+
+
+        /* Inputs e Botões */
+        .event-table input[type="number"], .event-table input[type="text"] { 
+            border: 1px solid #d1d1d6; 
+            border-radius: 5px; 
+            background-color: #fff;
+            padding: 4px 8px;
+            font-size: 0.9em;
+        }
+        
+        .action-area button {
+            padding: 10px 25px;
+            font-size: 1.0em;
+            background-color: #007aff; /* Azul da Apple */
+            color: white;
+            border: none;
+            border-radius: 8px; 
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .action-area button:hover {
+            background-color: #005cbf;
+        }
+        
+        /* Totais e Líquido */
+        .footer-totals th { background-color: #f9f9f9; }
+        .net-pay-row th, .net-pay-row td {
+            background-color: #eaf3ff; /* Fundo azul mais claro */
+            color: #1c1c1e;
+            border-top: 1px solid #007aff;
+            font-weight: 700;
+        }
+        .net-pay-extenso { 
+            border: 1px solid #007aff; 
+            background-color: #eaf3ff;
+            border-radius: 8px;
+            color: #1c1c1e;
+            font-size: 0.95em;
+        }
+        
+        /* Estilo da Tabela de Relatório */
+        #relatorio-tabela {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 0.9em;
+        }
+        
+        #relatorio-tabela th, #relatorio-tabela td {
+            border: 1px solid #e5e5ea;
+            padding: 8px;
+            text-align: left;
+        }
+
+        #relatorio-tabela th {
+            background-color: #007aff;
+            color: white;
+            font-weight: bold;
+            text-align: center;
+        }
+        #relatorio-tabela td.valor {
+            text-align: right;
+            font-weight: 500;
+        }
+        
+        /* Oculta os inputs e mostra os spans na impressão/PDF */
+        @media print {
+            .input-box input, .input-box textarea { display: none !important; }
+            .input-box span { display: block !important; }
+        }
+        /* Oculta os spans e mostra os inputs na tela */
+        .input-box span { display: none; }
+
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <!-- Navegação por Abas -->
+        <div class="tabs">
+            <button class="tab-button active" onclick="openTab('emissao', this)">EMISSÃO (Cálculo)</button>
+            <button class="tab-button" onclick="openTab('arquivo', this)">ARQUIVO</button>
+            <button class="tab-button" onclick="openTab('relatorio', this)">RELATÓRIO</button>
+        </div>
+
+        <!-- Conteúdo da Aba EMISSÃO -->
+        <div id="emissao" class="tab-content">
+            
+            <div id="holerite">
+                
+                <!-- Cabeçalho Simplificado -->
+                <div class="header-simple">
+                    <h1>&nbsp;</h1> 
+                    <p>HOLERITE - OUTUBRO / 2025 | Data: <span id="data-atual">30/10/2025</span></p>
+                </div>
+                
+                <!-- Tabela de Eventos (Vencimentos e Descontos) -->
+                <table class="event-table" style="margin-top: 15px;">
+                    <thead>
+                        <tr>
+                            <th style="width: 5%;">Cód</th>
+                            <th style="width: 40%;">Descrição</th>
+                            <th style="width: 15%;">Ref. / Dias</th>
+                            <th style="width: 20%;">Vencimentos (R$)</th>
+                            <th style="width: 20%;">Descontos (R$)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Vencimento: VALOR BRUTO -->
+                        <tr>
+                            <td>100</td>
+                            <td class="input-box">
+                                <input type="text" id="desc-salario-nome" class="descricao" value="VALOR BRUTO">
+                                <span id="desc-salario-nome-display">VALOR BRUTO</span>
+                            </td>
+                            <td class="text-right input-box">
+                                <input type="number" id="dias-trabalhados" class="dias" value="30" min="1" max="31">
+                                <span id="dias-trabalhados-display" class="dias-display">30</span> dias
+                            </td>
+                            <td class="text-right input-box">
+                                <input type="number" id="salario-bruto-input" value="3000.00" step="0.01" min="0">
+                                <span id="salario-bruto-display" class="input-display">3.000,00</span>
+                            </td>
+                            <td class="text-right">0.00</td>
+                        </tr>
+                        <!-- Desconto 1 -->
+                        <tr>
+                            <td>901</td>
+                            <td class="input-box">
+                                <input type="text" id="desc1-nome" class="descricao" value="DESCRIÇÃO DESCONTO 1">
+                                <span id="desc1-nome-display">DESCRIÇÃO DESCONTO 1</span>
+                            </td>
+                            <td class="text-right">&nbsp;</td>
+                            <td class="text-right">0.00</td>
+                            <td class="text-right input-box">
+                                <input type="number" id="desconto-1-input" value="50.00" step="0.01" min="0">
+                                <span id="desconto-1-display" class="input-display">50,00</span>
+                            </td>
+                        </tr>
+                        <!-- Desconto 2 -->
+                        <tr>
+                            <td>902</td>
+                            <td class="input-box">
+                                <input type="text" id="desc2-nome" class="descricao" value="DESCRIÇÃO DESCONTO 2">
+                                <span id="desc2-nome-display">DESCRIÇÃO DESCONTO 2</span>
+                            </td>
+                            <td class="text-right">&nbsp;</td>
+                            <td class="text-right">0.00</td>
+                            <td class="text-right input-box">
+                                <input type="number" id="desconto-2-input" value="800.00" step="0.01" min="0">
+                                <span id="desconto-2-display" class="input-display">800,00</span>
+                            </td>
+                        </tr>
+                        <!-- Desconto 3 -->
+                        <tr>
+                            <td>903</td>
+                            <td class="input-box">
+                                <input type="text" id="desc3-nome" class="descricao" value="DESCRIÇÃO DESCONTO 3">
+                                <span id="desc3-nome-display">DESCRIÇÃO DESCONTO 3</span>
+                            </td>
+                            <td class="text-right">&nbsp;</td>
+                            <td class="text-right">0.00</td>
+                            <td class="text-right input-box">
+                                <input type="number" id="desconto-3-input" value="150.00" step="0.01" min="0">
+                                <span id="desconto-3-display" class="input-display">150,00</span>
+                            </td>
+                        </tr>
+                        <!-- Desconto 4 -->
+                        <tr>
+                            <td>904</td>
+                            <td class="input-box">
+                                <input type="text" id="desc4-nome" class="descricao" value="DESCRIÇÃO DESCONTO 4">
+                                <span id="desc4-nome-display">DESCRIÇÃO DESCONTO 4</span>
+                            </td>
+                            <td class="text-right">&nbsp;</td>
+                            <td class="text-right">0.00</td>
+                            <td class="text-right input-box">
+                                <input type="number" id="desconto-4-input" value="200.00" step="0.01" min="0">
+                                <span id="desconto-4-display" class="input-display">200,00</span>
+                            </td>
+                        </tr>
+                        <!-- Linhas em branco para preenchimento -->
+                        <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>
+                    </tbody>
+                </table>
+
+                <!-- Tabela de Totais e Salário Líquido -->
+                <table class="footer-totals">
+                    <tbody>
+                        <tr>
+                            <th style="width: 25%;">Total Vencimentos (Bruto)</th>
+                            <td style="width: 25%;" id="total-vencimentos">R$ 3.000,00</td>
+                            <th style="width: 25%;">Total Descontos</th>
+                            <td style="width: 25%;" id="total-descontos">R$ 1.200,00</td>
+                        </tr>
+                        <tr class="net-pay-row">
+                            <th colspan="3" style="text-align: center;">VALOR LÍQUIDO A RECEBER</th>
+                            <td id="total-liquido-valor">R$ 1.800,00</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <!-- Valor por Extenso -->
+                <div class="net-pay-extenso">
+                    <span>LÍQUIDO POR EXTENSO:</span>
+                    <span id="liquido-por-extenso">MIL E OITOCENTOS REAIS E ZERO CENTAVOS</span>
+                </div>
+                
+                <!-- CAMPO DE OBSERVAÇÕES -->
+                <div class="obs-area">
+                    <label for="obs-input">OBSERVAÇÕES:</label>
+                    <textarea id="obs-input" placeholder="Preencha aqui observações importantes, como faltas, ajustes, etc."></textarea>
+                    <!-- Campo de exibição para o PDF/Impressão -->
+                    <div id="obs-display" class="obs-display"></div>
+                </div>
+                
+                <p style="margin-top: 20px; font-size: 0.8em; text-align: center; color: #636366;">Comprovante de pagamento.</p>
+            </div>
+            
+            <div class="action-area">
+                <button onclick="calcularHolerite()">1. CALCULAR HOLERITE</button>
+                <button onclick="salvarHolerite()">2. SALVAR E ARQUIVAR</button>
+            </div>
+
+        </div>
+
+        <!-- Conteúdo da Aba ARQUIVO -->
+        <div id="arquivo" class="tab-content" style="display: none;">
+            <h2>Holerites Arquivados</h2>
+            <ul id="arquivo-holerites">
+                <!-- Holerites salvos serão inseridos aqui pelo JavaScript -->
+            </ul>
+        </div>
+        
+        <!-- Conteúdo da Aba RELATÓRIO (Planilha) -->
+        <div id="relatorio" class="tab-content" style="display: none;">
+            <h2>Relatório de Pagamentos (Total Bruto e Líquido)</h2>
+            <table id="relatorio-tabela">
+                <thead>
+                    <tr>
+                        <th style="width: 20%;">Data de Emissão</th>
+                        <th style="width: 30%;">Valor Bruto Total</th>
+                        <th style="width: 30%;">Valor Líquido Recebido</th>
+                        <th style="width: 20%;">Descontos Totais</th>
+                    </tr>
+                </thead>
+                <tbody id="relatorio-corpo">
+                    <!-- Linhas do relatório serão inseridas aqui pelo JavaScript -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'holeritesArquivados';
+
+        // Função para formatar o valor como moeda brasileira (ex: 3.000,00)
+        const formatarMoeda = (valor) => {
+            return parseFloat(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        };
+
+        // --- Funções de Navegação por Abas ---
+        function openTab(tabName, element) {
+            const tabContents = document.getElementsByClassName('tab-content');
+            for (let i = 0; i < tabContents.length; i++) {
+                tabContents[i].style.display = 'none';
+            }
+
+            const tabButtons = document.getElementsByClassName('tab-button');
+            for (let i = 0; i < tabButtons.length; i++) {
+                tabButtons[i].classList.remove('active');
+            }
+
+            document.getElementById(tabName).style.display = 'block';
+            element.classList.add('active');
+            
+            if (tabName === 'arquivo') {
+                carregarArquivo();
+            } else if (tabName === 'relatorio') {
+                carregarRelatorio();
+            }
+        }
+        
+        // --- Função para Carregar Relatório (Planilha) ---
+        function carregarRelatorio() {
+            const corpoTabela = document.getElementById('relatorio-corpo');
+            corpoTabela.innerHTML = ''; 
+            
+            const holerites = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+
+            if (holerites.length === 0) {
+                corpoTabela.innerHTML = '<tr><td colspan="4" style="text-align: center;">Nenhum holerite arquivado para gerar o relatório.</td></tr>';
+                return;
+            }
+
+            holerites.forEach((data) => {
+                const tr = document.createElement('tr');
+                
+                const bruto = parseFloat(data.salarioBruto) || 0;
+                const liquidoNumerico = parseFloat(data.totalLiquido.replace('R$', '').replace('.', '').replace(',', '.')) || 0;
+                
+                const totalDescontosNumerico = (parseFloat(data.desc1Valor) || 0) + 
+                                               (parseFloat(data.desc2Valor) || 0) +
+                                               (parseFloat(data.desc3Valor) || 0) +
+                                               (parseFloat(data.desc4Valor) || 0);
+
+                tr.innerHTML = `
+                    <td>${data.dataEmissao}</td>
+                    <td class="valor">R$ ${formatarMoeda(bruto)}</td>
+                    <td class="valor">R$ ${formatarMoeda(liquidoNumerico)}</td>
+                    <td class="valor">R$ ${formatarMoeda(totalDescontosNumerico)}</td>
+                `;
+                corpoTabela.appendChild(tr);
+            });
+        }
+        
+        // --- Funções de Salvar, Arquivo e PDF ---
+        function salvarHolerite() {
+            calcularHolerite();
+            
+            const holeriteData = {
+                dataEmissao: document.getElementById('data-atual').innerText,
+                salarioBruto: document.getElementById('salario-bruto-input').value,
+                diasTrabalhados: document.getElementById('dias-trabalhados').value,
+                desc1Nome: document.getElementById('desc1-nome').value,
+                desc1Valor: document.getElementById('desconto-1-input').value,
+                desc2Nome: document.getElementById('desc2-nome').value,
+                desc2Valor: document.getElementById('desconto-2-input').value,
+                desc3Nome: document.getElementById('desc3-nome').value,
+                desc3Valor: document.getElementById('desconto-3-input').value,
+                desc4Nome: document.getElementById('desc4-nome').value,
+                desc4Valor: document.getElementById('desconto-4-input').value,
+                observacoes: document.getElementById('obs-input').value,
+                totalLiquido: document.getElementById('total-liquido-valor').innerText,
+            };
+
+            const holerites = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            holerites.push(holeriteData);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(holerites));
+
+            alert('Holerite salvo e arquivado com sucesso!');
+        }
+
+        function carregarArquivo() {
+            const lista = document.getElementById('arquivo-holerites');
+            lista.innerHTML = '';
+            
+            const holerites = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+
+            if (holerites.length === 0) {
+                lista.innerHTML = '<li>Nenhum holerite arquivado ainda.</li>';
+                return;
+            }
+
+            holerites.forEach((data, index) => {
+                const li = document.createElement('li');
+                const liquidoValorNumerico = parseFloat(data.totalLiquido.replace('R$', '').replace('.', '').replace(',', '.'));
+
+                li.innerHTML = `
+                    <span>
+                        <strong>Emissão:</strong> ${data.dataEmissao} | 
+                        <strong>Bruto:</strong> R$ ${formatarMoeda(data.salarioBruto)} | 
+                        <strong>Líquido:</strong> R$ ${formatarMoeda(liquidoValorNumerico)}
+                    </span>
+                    <div>
+                        <button onclick="baixarHoleriteArquivo(${index})">Baixar PDF</button>
+                        <button onclick="removerHolerite(${index})">Remover</button>
+                    </div>
+                `;
+                lista.appendChild(li);
+            });
+        }
+        
+        function removerHolerite(index) {
+             if (confirm("Tem certeza que deseja remover este holerite do arquivo?")) {
+                const holerites = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+                holerites.splice(index, 1);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(holerites));
+                carregarArquivo();
+             }
+        }
+        
+        function baixarHoleriteArquivo(index) {
+            const holerites = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            const data = holerites[index];
+            
+            if (!data) return alert('Erro: Dados do holerite não encontrados.');
+
+            const tempHolerite = criarHoleriteTemporario(data);
+            document.body.appendChild(tempHolerite);
+
+            const opt = {
+                margin: 10,
+                filename: `Holerite_${data.dataEmissao.replace(/\//g, '-')}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 1.5, logging: false }, 
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            html2pdf().set(opt).from(tempHolerite).save().then(() => {
+                tempHolerite.remove();
+            });
+        }
+        
+        function criarHoleriteTemporario(data) {
+             const div = document.createElement('div');
+             div.style.width = '700px'; 
+             div.style.padding = '10px';
+             div.style.backgroundColor = '#fff';
+             div.style.border = 'none'; 
+             div.style.boxShadow = 'none'; 
+             
+             const liquidoParaExtenso = parseFloat(data.totalLiquido.replace('R$', '').replace('.', '').replace(',', '.'));
+
+             div.innerHTML = `
+                <div class="header-simple" style="margin-bottom: 10px; padding: 10px; background-color: #f0f0f0; border: 1px solid #ccc; border-radius: 8px;">
+                    <h1>&nbsp;</h1> 
+                    <p style="font-size: 0.9em; color: #636366;">HOLERITE - ${data.dataEmissao.substring(3, 10)} / ${data.dataEmissao.substring(6, 10)} | Data: ${data.dataEmissao}</p>
+                </div>
+                
+                <table class="event-table" style="margin-top: 15px; width: 100%; border: 1px solid #ccc; border-radius: 8px; border-collapse: separate; border-spacing: 0;">
+                    <thead>
+                        <tr>
+                            <th style="width: 5%; background-color: #eaeaea; color: #1c1c1e; font-weight: 600;">Cód</th>
+                            <th style="width: 40%; background-color: #eaeaea; color: #1c1c1e; font-weight: 600;">Descrição</th>
+                            <th style="width: 15%; background-color: #eaeaea; color: #1c1c1e; font-weight: 600;">Ref. / Dias</th>
+                            <th style="width: 20%; background-color: #eaeaea; color: #1c1c1e; font-weight: 600;">Vencimentos (R$)</th>
+                            <th style="width: 20%; background-color: #eaeaea; color: #1c1c1e; font-weight: 600;">Descontos (R$)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>100</td>
+                            <td>VALOR BRUTO</td>
+                            <td class="text-right">${data.diasTrabalhados} dias</td>
+                            <td class="text-right">${formatarMoeda(data.salarioBruto)}</td>
+                            <td class="text-right">0,00</td>
+                        </tr>
+                        <tr>
+                            <td>901</td>
+                            <td>${data.desc1Nome}</td>
+                            <td class="text-right">&nbsp;</td>
+                            <td class="text-right">0,00</td>
+                            <td class="text-right">${formatarMoeda(data.desc1Valor)}</td>
+                        </tr>
+                        <tr>
+                            <td>902</td>
+                            <td>${data.desc2Nome}</td>
+                            <td class="text-right">&nbsp;</td>
+                            <td class="text-right">0,00</td>
+                            <td class="text-right">${formatarMoeda(data.desc2Valor)}</td>
+                        </tr>
+                        <tr>
+                            <td>903</td>
+                            <td>${data.desc3Nome}</td>
+                            <td class="text-right">&nbsp;</td>
+                            <td class="text-right">0,00</td>
+                            <td class="text-right">${formatarMoeda(data.desc3Valor)}</td>
+                        </tr>
+                         <tr>
+                            <td>904</td>
+                            <td>${data.desc4Nome}</td>
+                            <td class="text-right">&nbsp;</td>
+                            <td class="text-right">0,00</td>
+                            <td class="text-right">${formatarMoeda(data.desc4Valor)}</td>
+                        </tr>
+                        <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>
+                    </tbody>
+                </table>
+                
+                <table class="footer-totals" style="width: 100%; border: 1px solid #ccc; margin-top: 15px; border-radius: 8px;">
+                    <tbody>
+                        <tr>
+                            <th style="width: 25%; background-color: #f9f9f9;">Total Vencimentos (Bruto)</th>
+                            <td style="width: 25%;">${formatarMoeda(data.salarioBruto)}</td>
+                            <th style="width: 25%; background-color: #f9f9f9;">Total Descontos</th>
+                            <td style="width: 25%;">${formatarMoeda(parseFloat(data.desc1Valor) + parseFloat(data.desc2Valor) + parseFloat(data.desc3Valor) + parseFloat(data.desc4Valor))}</td>
+                        </tr>
+                        <tr class="net-pay-row" style="background-color: #eaf3ff; color: #1c1c1e; font-weight: 700;">
+                            <th colspan="3" style="text-align: center; background-color: #eaf3ff; border-top: 1px solid #007aff;">VALOR LÍQUIDO A RECEBER</th>
+                            <td style="font-size: 1.1em; border-top: 1px solid #007aff;">${data.totalLiquido}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <div class="net-pay-extenso" style="margin-top: 10px; border: 1px solid #007aff; padding: 10px; background-color: #eaf3ff; font-weight: bold; text-align: center; font-size: 0.95em; color: #1c1c1e; border-radius: 8px;">
+                    <span>LÍQUIDO POR EXTENSO:</span>
+                    <span>${numeroParaExtenso(liquidoParaExtenso).toUpperCase()}</span>
+                </div>
+                
+                <div class="obs-area" style="margin-top: 20px; padding: 10px; border: 1px solid #ccc; background-color: #f9f9f9; border-radius: 8px;">
+                    <label style="color: #007aff;">OBSERVAÇÕES:</label>
+                    <div style="white-space: pre-wrap; min-height: 60px; padding: 10px; border: 1px dashed #ccc; background-color: #fff; font-size: 0.9em; border-radius: 5px;">${data.observacoes}</div>
+                </div>
+                
+                <p style="margin-top: 20px; font-size: 0.8em; text-align: center; color: #636366;">Comprovante de pagamento.</p>
+             `;
+             return div;
+        }
+
+        // Funções de Cálculo e Extenso (MANTIDAS)
+        function calcularHolerite() {
+             const salarioBruto = parseFloat(document.getElementById('salario-bruto-input').value) || 0;
+            const totalVencimentos = salarioBruto;
+            const desconto1 = parseFloat(document.getElementById('desconto-1-input').value) || 0;
+            const desconto2 = parseFloat(document.getElementById('desconto-2-input').value) || 0;
+            const desconto3 = parseFloat(document.getElementById('desconto-3-input').value) || 0;
+            const desconto4 = parseFloat(document.getElementById('desconto-4-input').value) || 0;
+            const observacoes = document.getElementById('obs-input').value;
+
+            const totalDescontos = desconto1 + desconto2 + desconto3 + desconto4;
+            const totalLiquido = totalVencimentos - totalDescontos;
+
+            document.getElementById('total-vencimentos').innerText = `R$ ${formatarMoeda(totalVencimentos)}`;
+            document.getElementById('total-descontos').innerText = `R$ ${formatarMoeda(totalDescontos)}`;
+            document.getElementById('total-liquido-valor').innerText = `R$ ${formatarMoeda(totalLiquido)}`;
+
+            // Atualiza os spans de visualização
+            document.getElementById('desc-salario-nome-display').innerText = document.getElementById('desc-salario-nome').value;
+            document.getElementById('salario-bruto-display').innerText = formatarMoeda(salarioBruto);
+            document.getElementById('dias-trabalhados-display').innerText = document.getElementById('dias-trabalhados').value;
+            document.getElementById('desconto-1-display').innerText = formatarMoeda(desconto1);
+            document.getElementById('desconto-2-display').innerText = formatarMoeda(desconto2);
+            document.getElementById('desconto-3-display').innerText = formatarMoeda(desconto3);
+            document.getElementById('desconto-4-display').innerText = formatarMoeda(desconto4);
+            document.getElementById('desc1-nome-display').innerText = document.getElementById('desc1-nome').value;
+            document.getElementById('desc2-nome-display').innerText = document.getElementById('desc2-nome').value;
+            document.getElementById('desc3-nome-display').innerText = document.getElementById('desc3-nome').value;
+            document.getElementById('desc4-nome-display').innerText = document.getElementById('desc4-nome').value;
+            document.getElementById('obs-display').innerText = observacoes;
+
+            const liquidoPorExtenso = numeroParaExtenso(totalLiquido);
+            document.getElementById('liquido-por-extenso').innerText = liquidoPorExtenso.toUpperCase();
+            
+            const hoje = new Date();
+            const dataFormatada = hoje.toLocaleDateString('pt-BR');
+            document.getElementById('data-atual').innerText = dataFormatada;
+        }
+        function numeroParaExtenso(n) {
+             n = Math.round(n * 100) / 100;
+            let inteiro = Math.floor(n);
+            let centavos = Math.round((n - inteiro) * 100);
+            let extenso = numExtenso(inteiro);
+            let textoCentavos = "";
+            const textoReais = (inteiro === 1) ? "REAL" : "REAIS";
+
+            if (centavos > 0) {
+                textoCentavos = " E " + numExtenso(centavos);
+                const textoCents = (centavos === 1) ? " CENTAVO" : " CENTAVOS";
+                textoCentavos += textoCents;
+            } else {
+                textoCentavos = " E ZERO CENTAVOS";
+            }
+            if (inteiro === 0 && centavos > 0) {
+                return textoCentavos.substring(4).trim();
+            }
+            return extenso + " " + textoReais + textoCentavos;
+        }
+
+        function numExtenso(n) {
+            const unidades = ["", "UM", "DOIS", "TRÊS", "QUATRO", "CINCO", "SEIS", "SETE", "OITO", "NOVE"];
+            const dezenas1 = ["DEZ", "ONZE", "DOZE", "TREZE", "QUATORZE", "QUINZE", "DEZESSEIS", "DEZESSETE", "DEZOITO", "DEZENOVE"];
+            const dezenas2 = ["", "", "VINTE", "TRINTA", "QUARENTA", "CINQUENTA", "SESSENTA", "SETENTA", "OITENTA", "NOVENTA"];
+            const centenas = ["", "CEM", "DUZENTOS", "TREZENTOS", "QUATROCENTOS", "QUINHENTOS", "SEISCENTOS", "SETECENTOS", "OITOCENTOS", "NOVECENTOS"];
+
+            if (n === 100) return "CEM";
+            if (n < 10) return unidades[n];
+            if (n < 20) return dezenas1[n - 10];
+            if (n < 100) {
+                let dez = dezenas2[Math.floor(n / 10)];
+                let uni = unidades[n % 10];
+                return uni ? dez + " E " + uni : dez;
+            }
+            if (n < 1000) {
+                let cent = centenas[Math.floor(n / 100)];
+                let res = n % 100;
+                return res ? cent + " E " + numExtenso(res) : cent;
+            }
+            if (n < 1000000) {
+                let milhar = Math.floor(n / 1000);
+                let resto = n % 1000;
+                let textoMilhar = (milhar === 1) ? "MIL" : numExtenso(milhar) + " MIL";
+                return resto ? textoMilhar + " E " + numExtenso(resto) : textoMilhar;
+            }
+            if (n < 1000000000) {
+                 let milhao = Math.floor(n / 1000000);
+                 let resto = n % 1000000;
+                 let textoMilhao = (milhao === 1) ? "UM MILHÃO" : numExtenso(milhao) + " MILHÕES";
+                 return resto ? textoMilhao + " E " + numExtenso(resto) : textoMilhao;
+            }
+            return "VALOR MUITO ALTO";
+        }
+
+
+        // Executa o cálculo inicial ao carregar a página e define a aba EMISSÃO como padrão
+        window.onload = () => {
+             calcularHolerite();
+        };
+    </script>
+</body>
+</html>
